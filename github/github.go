@@ -856,7 +856,11 @@ func (c *Client) checkBodyDestination(u *url.URL) error {
 // checkRedirectBodyDestination applies the body-destination policy to every
 // redirect hop. Bodyless redirects may cross origins because there is no caller
 // payload to disclose.
-func (c *Client) checkRedirectBodyDestination(req *http.Request, _ []*http.Request) error {
+func (c *Client) checkRedirectBodyDestination(req *http.Request, via []*http.Request) error {
+	// Setting CheckRedirect replaces net/http's default redirect limit.
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
 	if req.Body == nil || req.Body == http.NoBody {
 		return nil
 	}

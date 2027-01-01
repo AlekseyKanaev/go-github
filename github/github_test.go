@@ -2606,8 +2606,13 @@ func TestDo_redirectLoop(t *testing.T) {
 	t.Parallel()
 	client, mux, _ := setup(t)
 
+	var requestCount atomic.Int32
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, baseURLPath, http.StatusFound)
+		if requestCount.Add(1) > 10 {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		http.Redirect(w, r, baseURLPath+"/", http.StatusFound)
 	})
 
 	req, _ := client.NewRequest(t.Context(), "GET", ".", nil)
@@ -2618,6 +2623,9 @@ func TestDo_redirectLoop(t *testing.T) {
 	}
 	if !errors.As(err, new(*url.Error)) {
 		t.Errorf("Expected a URL error; got %#v", err)
+	}
+	if got, want := int(requestCount.Load()), 10; got != want {
+		t.Errorf("Expected 10 requests, got %v", got)
 	}
 }
 
